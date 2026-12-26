@@ -1,0 +1,271 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local VirtualUser = game:GetService("VirtualUser")
+local TweenService = game:GetService("TweenService")
+
+local plr = Players.LocalPlayer
+local pgui = plr:WaitForChild("PlayerGui")
+
+local old = (game:GetService("CoreGui"):FindFirstChild("KA_Pandemia_Fish")) or pgui:FindFirstChild("KA_Pandemia_Fish")
+if old then old:Destroy() end
+
+local active = false
+local lastCast = 0
+
+plr.Idled:Connect(function()
+    VirtualUser:CaptureController()
+    VirtualUser:ClickButton2(Vector2.new())
+end)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "KA_Pandemia_Fish"
+gui.ResetOnSpawn = false
+pcall(function() gui.Parent = game:GetService("CoreGui") end)
+if not gui.Parent then gui.Parent = pgui end
+
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.new(0, 320, 0, 175)
+main.Position = UDim2.new(0.5, -160, 0.25, 0)
+main.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(130, 75, 255)
+stroke.Thickness = 1.6
+stroke.Parent = main
+
+local top = Instance.new("Frame")
+top.Name = "Top"
+top.Size = UDim2.new(1, 0, 0, 40)
+top.BackgroundColor3 = Color3.fromRGB(24, 23, 33)
+top.BorderSizePixel = 0
+top.Parent = main
+Instance.new("UICorner", top).CornerRadius = UDim.new(0, 12)
+
+local grad = Instance.new("UIGradient")
+grad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 30, 85)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 20, 28))
+})
+grad.Parent = top
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -48, 1, 0)
+title.Position = UDim2.new(0, 12, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "KatenArchangel | Pandemia | Fish V1"
+title.TextColor3 = Color3.fromRGB(242, 238, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 12
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = top
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0, 26, 0, 26)
+close.Position = UDim2.new(1, -34, 0.5, -13)
+close.BackgroundColor3 = Color3.fromRGB(165, 45, 65)
+close.Text = "×"
+close.TextColor3 = Color3.fromRGB(255, 255, 255)
+close.Font = Enum.Font.GothamBold
+close.TextSize = 16
+close.Parent = top
+Instance.new("UICorner", close).CornerRadius = UDim.new(0, 6)
+
+local body = Instance.new("Frame")
+body.Size = UDim2.new(1, -24, 1, -52)
+body.Position = UDim2.new(0, 12, 0, 46)
+body.BackgroundTransparency = 1
+body.Parent = main
+
+local statusCard = Instance.new("Frame")
+statusCard.Size = UDim2.new(1, 0, 0, 34)
+statusCard.BackgroundColor3 = Color3.fromRGB(23, 23, 32)
+statusCard.BorderSizePixel = 0
+statusCard.Parent = body
+Instance.new("UICorner", statusCard).CornerRadius = UDim.new(0, 8)
+
+local dot = Instance.new("Frame")
+dot.Size = UDim2.new(0, 9, 0, 9)
+dot.Position = UDim2.new(0, 12, 0.5, -4.5)
+dot.BackgroundColor3 = Color3.fromRGB(220, 65, 65)
+dot.BorderSizePixel = 0
+dot.Parent = statusCard
+Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -32, 1, 0)
+status.Position = UDim2.new(0, 30, 0, 0)
+status.BackgroundTransparency = 1
+status.Text = "Idle • Ready to cast"
+status.TextColor3 = Color3.fromRGB(195, 195, 215)
+status.Font = Enum.Font.GothamMedium
+status.TextSize = 12
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = statusCard
+
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(1, 0, 0, 44)
+toggle.Position = UDim2.new(0, 0, 0, 44)
+toggle.BackgroundColor3 = Color3.fromRGB(34, 32, 46)
+toggle.Text = "AUTO FISH : OFF"
+toggle.TextColor3 = Color3.fromRGB(240, 240, 250)
+toggle.Font = Enum.Font.GothamBold
+toggle.TextSize = 13
+toggle.AutoButtonColor = false
+toggle.Parent = body
+Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 9)
+
+local btnStroke = Instance.new("UIStroke")
+btnStroke.Color = Color3.fromRGB(95, 65, 180)
+btnStroke.Thickness = 1.2
+btnStroke.Parent = toggle
+
+local footer = Instance.new("TextLabel")
+footer.Size = UDim2.new(1, 0, 0, 20)
+footer.Position = UDim2.new(0, 0, 1, -20)
+footer.BackgroundTransparency = 1
+footer.Text = "Anti-AFK On  •  [Right Alt] Toggle UI"
+footer.TextColor3 = Color3.fromRGB(125, 125, 150)
+footer.Font = Enum.Font.Gotham
+footer.TextSize = 11
+footer.Parent = body
+
+local dragging, dragInput, dragStart, startPos
+top.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+top.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+close.MouseButton1Click:Connect(function()
+    active = false
+    gui:Destroy()
+end)
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if not gpe and input.KeyCode == Enum.KeyCode.RightAlt then
+        main.Visible = not main.Visible
+    end
+end)
+
+toggle.MouseButton1Click:Connect(function()
+    active = not active
+    if active then
+        toggle.Text = "AUTO FISH : ON"
+        TweenService:Create(toggle, TweenInfo.new(0.18), {BackgroundColor3 = Color3.fromRGB(95, 55, 200)}):Play()
+        btnStroke.Color = Color3.fromRGB(170, 130, 255)
+        dot.BackgroundColor3 = Color3.fromRGB(65, 225, 115)
+        status.Text = "Running • Equip your rod"
+    else
+        toggle.Text = "AUTO FISH : OFF"
+        TweenService:Create(toggle, TweenInfo.new(0.18), {BackgroundColor3 = Color3.fromRGB(34, 32, 46)}):Play()
+        btnStroke.Color = Color3.fromRGB(95, 65, 180)
+        dot.BackgroundColor3 = Color3.fromRGB(220, 65, 65)
+        status.Text = "Paused • Stopped by user"
+    end
+end)
+
+local function getRod()
+    local char = plr.Character
+    if not char then return nil end
+    for _, v in ipairs(char:GetChildren()) do
+        if v:IsA("Tool") and (v.Name:lower():find("rod") or v:FindFirstChild("events")) then
+            return v
+        end
+    end
+    return nil
+end
+
+local function castRod(rod)
+    if tick() - lastCast < 2.5 then return end
+    lastCast = tick()
+    status.Text = "Casting line..."
+
+    local events = rod:FindFirstChild("events")
+    local castEvent = events and events:FindFirstChild("cast")
+    if castEvent and castEvent:IsA("RemoteEvent") then
+        castEvent:FireServer(100, 1)
+    else
+        VirtualInputManager:SendMouseButtonEvent(500, 500, 0, true, game, 1)
+        task.wait(0.85)
+        VirtualInputManager:SendMouseButtonEvent(500, 500, 0, false, game, 1)
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    if not active then return end
+
+    local rod = getRod()
+    if not rod then
+        status.Text = "No rod equipped"
+        return
+    end
+
+    local shakeUI = pgui:FindFirstChild("shakeui")
+    local reelUI = pgui:FindFirstChild("reel")
+
+    if shakeUI then
+        status.Text = "Shaking..."
+        local safezone = shakeUI:FindFirstChild("safezone")
+        local btn = safezone and safezone:FindFirstChild("button")
+        if btn and btn.Visible then
+            GuiService.SelectedObject = btn
+            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+            pcall(function()
+                if firesignal then
+                    firesignal(btn.MouseButton1Click)
+                end
+            end)
+        end
+        return
+    end
+
+    if reelUI then
+        status.Text = "Reeling in catch..."
+        local bar = reelUI:FindFirstChild("bar")
+        if bar then
+            local pBar = bar:FindFirstChild("playerbar")
+            local fish = bar:FindFirstChild("fish")
+            if pBar and fish then
+                pBar.Position = UDim2.new(fish.Position.X.Scale, 0, pBar.Position.Y.Scale, 0)
+            end
+        end
+        return
+    end
+
+    local values = rod:FindFirstChild("values")
+    local casted = values and values:FindFirstChild("casted")
+    if not casted or casted.Value == false then
+        castRod(rod)
+    else
+        status.Text = "Waiting for bite..."
+    end
+end)
