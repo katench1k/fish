@@ -14,9 +14,6 @@ local old = (game:GetService("CoreGui"):FindFirstChild("KA_Pandemia_Fish")) or p
 if old then old:Destroy() end
 
 local active = false
-local lastCast = 0
-local lastShake = 0
-local lastReelFire = 0
 
 plr.Idled:Connect(function()
     VirtualUser:CaptureController()
@@ -178,6 +175,91 @@ UserInputService.InputBegan:Connect(function(input, gpe)
     end
 end)
 
+local function findRod()
+    local char = plr.Character
+    if not char then return nil end
+    for _, tool in ipairs(char:GetChildren()) do
+        if tool:IsA("Tool") and tool:FindFirstChild("events") and tool:FindFirstChild("values") then
+            return tool
+        end
+    end
+    return nil
+end
+
+-- Open-source Auto Cast loop
+task.spawn(function()
+    while task.wait(0.3) do
+        if active then
+            local rod = findRod()
+            if rod then
+                local casted = rod.values:FindFirstChild("casted")
+                local castEvent = rod.events:FindFirstChild("cast")
+                if casted and castEvent and not casted.Value then
+                    status.Text = "Casting line..."
+                    task.wait(0.2)
+                    castEvent:FireServer(100, 1)
+                    task.wait(1.2)
+                elseif casted and casted.Value and not pgui:FindFirstChild("shakeui") and not pgui:FindFirstChild("reel") then
+                    status.Text = "Waiting for bite..."
+                end
+            else
+                status.Text = "Equip your fishing rod"
+            end
+        end
+    end
+end)
+
+-- Open-source Auto Shake (UI Navigation + Return)
+pgui.ChildAdded:Connect(function(child)
+    if child.Name == "shakeui" then
+        local safezone = child:WaitForChild("safezone", 3)
+        if not safezone then return end
+        local btn = safezone:WaitForChild("button", 3)
+        if not btn then return end
+
+        task.spawn(function()
+            while child.Parent and btn.Parent do
+                if active and btn.Visible then
+                    status.Text = "Shaking..."
+                    GuiService.SelectedObject = btn
+                    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+                    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+                end
+                task.wait(0.05)
+            end
+            if GuiService.SelectedObject == btn then
+                GuiService.SelectedObject = nil
+            end
+        end)
+    elseif child.Name == "reel" then
+        local bar = child:WaitForChild("bar", 3)
+        if not bar then return end
+        local playerbar = bar:WaitForChild("playerbar", 3)
+        local fish = bar:WaitForChild("fish", 3)
+        local progress = bar:FindFirstChild("progress")
+        local progressBar = progress and progress:FindFirstChild("bar")
+
+        local conn
+        conn = RunService.RenderStepped:Connect(function()
+            if not child.Parent or not playerbar or not fish then
+                if conn then conn:Disconnect() end
+                return
+            end
+            if active then
+                status.Text = "Reeling in catch..."
+                playerbar.Position = UDim2.new(fish.Position.X.Scale, 0, playerbar.Position.Y.Scale, 0)
+                if progressBar and progressBar.Size.X.Scale >= 0.98 then
+                    local events = ReplicatedStorage:FindFirstChild("events")
+                    local rf = events and events:FindFirstChild("reelfinished")
+                    if rf then
+                        rf:FireServer(100, true)
+                    end
+                end
+            end
+        end)
+    end
+end)
+
 toggle.MouseButton1Click:Connect(function()
     active = not active
     if active then
@@ -192,110 +274,6 @@ toggle.MouseButton1Click:Connect(function()
         btnStroke.Color = Color3.fromRGB(95, 65, 180)
         dot.BackgroundColor3 = Color3.fromRGB(220, 65, 65)
         status.Text = "Paused • Stopped by user"
+        GuiService.SelectedObject = nil
     end
 end)
-
-local function getRod()
-    local char = plr.Character
-    if not char then return nil end
-    for _, v in ipairs(char:GetChildren()) do
-        if v:IsA("Tool") and (v.Name:lower():find("rod") or v:FindFirstChild("events")) then
-            return v
-        end
-    end
-    return nil
-end
-
-local function triggerButton(btn)
-    if tick() - lastShake < 0.08 then return end
-    lastShake = tick()
-
-    GuiService.SelectedObject = btn
-    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
-    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
-
-    pcall(function()
-        if getconnections then
-            for _, conn in ipairs(getconnections(btn.MouseButton1Click)) do
-                conn:Fire()
-            end
-            for _, conn in ipairs(getconnections(btn.Activated)) do
-                conn:Fire()
-            end
-        end
-    end)
-end
-
-local function castRod(rod)
-    if tick() - lastCast < 2.2 then return end
-    lastCast = tick()
-    status.Text = "Casting line..."
-
-    local events = rod:FindFirstChild("events")
-    local castEvent = events and events:FindFirstChild("cast")
-    if castEvent and castEvent:IsA("RemoteEvent") then
-        castEvent:FireServer(100, 1)
-    else
-        VirtualInputManager:SendMouseButtonEvent(400, 400, 0, true, game, 1)
-        task.wait(0.8)
-        VirtualInputManager:SendMouseButtonEvent(400, 400, 0, false, game, 1)
-    end
-end
-
-local function finishReel()
-    if tick() - lastReelFire < 0.6 then return end
-    lastReelFire = tick()
-
-    local eventsFolder = ReplicatedStorage:FindFirstChild("events")
-    local reelFinished = eventsFolder and eventsFolder:FindFirstChild("reelfinished")
-    if reelFinished and reelFinished:IsA("RemoteEvent") then
-        reelFinished:FireServer(100, true)
-    end
-end
-
-RunService.Heartbeat:Connect(function()
-    if not active then return end
-
-    local rod = getRod()
-    if not rod then
-        status.Text = "No rod equipped"
-        return
-    end
-
-    local shakeUI = pgui:FindFirstChild("shakeui")
-    local reelUI = pgui:FindFirstChild("reel")
-
-    if shakeUI then
-        status.Text = "Shaking..."
-        for _, child in ipairs(shakeUI:GetDescendants()) do
-            if child:IsA("GuiButton") and child.Visible then
-                triggerButton(child)
-                break
-            end
-        end
-        return
-    end
-
-    if reelUI then
-        status.Text = "Reeling in catch..."
-        local bar = reelUI:FindFirstChild("bar")
-        if bar then
-            local pBar = bar:FindFirstChild("playerbar")
-            local fish = bar:FindFirstChild("fish")
-            if pBar and fish then
-                pBar.Position = UDim2.new(fish.Position.X.Scale, 0, pBar.Position.Y.Scale, 0)
-            end
-        end
-        finishReel()
-        return
-    end
-
-    local values = rod:FindFirstChild("values")
-    local casted = values and values:FindFirstChild("casted")
-    if not casted or casted.Value == false then
-        castRod(rod)
-    else
-        status.Text = "Waiting for bite..."
-    end
-end)
-
