@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 
@@ -14,6 +15,8 @@ if old then old:Destroy() end
 
 local active = false
 local lastCast = 0
+local lastShake = 0
+local lastReelFire = 0
 
 plr.Idled:Connect(function()
     VirtualUser:CaptureController()
@@ -203,8 +206,28 @@ local function getRod()
     return nil
 end
 
+local function triggerButton(btn)
+    if tick() - lastShake < 0.08 then return end
+    lastShake = tick()
+
+    GuiService.SelectedObject = btn
+    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+
+    pcall(function()
+        if getconnections then
+            for _, conn in ipairs(getconnections(btn.MouseButton1Click)) do
+                conn:Fire()
+            end
+            for _, conn in ipairs(getconnections(btn.Activated)) do
+                conn:Fire()
+            end
+        end
+    end)
+end
+
 local function castRod(rod)
-    if tick() - lastCast < 2.5 then return end
+    if tick() - lastCast < 2.2 then return end
     lastCast = tick()
     status.Text = "Casting line..."
 
@@ -213,9 +236,20 @@ local function castRod(rod)
     if castEvent and castEvent:IsA("RemoteEvent") then
         castEvent:FireServer(100, 1)
     else
-        VirtualInputManager:SendMouseButtonEvent(500, 500, 0, true, game, 1)
-        task.wait(0.85)
-        VirtualInputManager:SendMouseButtonEvent(500, 500, 0, false, game, 1)
+        VirtualInputManager:SendMouseButtonEvent(400, 400, 0, true, game, 1)
+        task.wait(0.8)
+        VirtualInputManager:SendMouseButtonEvent(400, 400, 0, false, game, 1)
+    end
+end
+
+local function finishReel()
+    if tick() - lastReelFire < 0.6 then return end
+    lastReelFire = tick()
+
+    local eventsFolder = ReplicatedStorage:FindFirstChild("events")
+    local reelFinished = eventsFolder and eventsFolder:FindFirstChild("reelfinished")
+    if reelFinished and reelFinished:IsA("RemoteEvent") then
+        reelFinished:FireServer(100, true)
     end
 end
 
@@ -233,17 +267,11 @@ RunService.Heartbeat:Connect(function()
 
     if shakeUI then
         status.Text = "Shaking..."
-        local safezone = shakeUI:FindFirstChild("safezone")
-        local btn = safezone and safezone:FindFirstChild("button")
-        if btn and btn.Visible then
-            GuiService.SelectedObject = btn
-            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
-            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
-            pcall(function()
-                if firesignal then
-                    firesignal(btn.MouseButton1Click)
-                end
-            end)
+        for _, child in ipairs(shakeUI:GetDescendants()) do
+            if child:IsA("GuiButton") and child.Visible then
+                triggerButton(child)
+                break
+            end
         end
         return
     end
@@ -258,6 +286,7 @@ RunService.Heartbeat:Connect(function()
                 pBar.Position = UDim2.new(fish.Position.X.Scale, 0, pBar.Position.Y.Scale, 0)
             end
         end
+        finishReel()
         return
     end
 
@@ -269,3 +298,4 @@ RunService.Heartbeat:Connect(function()
         status.Text = "Waiting for bite..."
     end
 end)
+
